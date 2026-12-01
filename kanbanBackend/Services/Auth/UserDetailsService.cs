@@ -36,8 +36,19 @@ public class UserDetailsService : IUserDetailsInterface
         return ModelResult<User>.Success(user);
     }
 
+    private bool IsCurrentUser(int? userId)
+    {
+        var currentUserId = _currentUser.UserId();
+        return currentUserId.HasValue && (!userId.HasValue || userId == currentUserId);
+    }
+
     public async Task<ModelResult<UserProfileResponse>> GetProfile(int userId)
     {
+        if (!IsCurrentUser(userId))
+        {
+            return ModelResult<UserProfileResponse>.Failure("User not found");
+        }
+
         var potentialUser = await GetUser(userId);
         if (!potentialUser.IsSuccess)
         {
@@ -61,6 +72,11 @@ public class UserDetailsService : IUserDetailsInterface
     
     public async Task<ModelResult<UserProfileResponse>> EditUsername(string username, int userId)
     {
+        if (!IsCurrentUser(userId))
+        {
+            return ModelResult<UserProfileResponse>.Failure("User not found");
+        }
+
         var usernameInUse = await _context.Users
             .AnyAsync(u => u.Username == username && u.Id != userId);
 
@@ -95,6 +111,10 @@ public class UserDetailsService : IUserDetailsInterface
         bool? showOnlineStatus = null, bool? enableEmailNotifications = null, int? userId = null)
     {
         var userNotFound = ModelResult<UserPreferences>.Failure("User not found");
+        if (!IsCurrentUser(userId))
+        {
+            return userNotFound;
+        }
         if (userId == null)
         {
             userId = _currentUser.UserId();
@@ -168,6 +188,10 @@ public class UserDetailsService : IUserDetailsInterface
     public async Task<ModelResult<UserPreferences>> GetPreferences(int userId)
     {
         var userNotFound = ModelResult<UserPreferences>.Failure("User not found");
+        if (!IsCurrentUser(userId))
+        {
+            return userNotFound;
+        }
         var potentialUser = await GetUser(userId);
         if (!potentialUser.IsSuccess)
         {
@@ -218,6 +242,10 @@ public class UserDetailsService : IUserDetailsInterface
         string? profileImage = null, string? lastName = null, string? bio = null, int? userId = null)
     {
         var userNotFound = ModelResult<UserProfileResponse>.Failure("User not found");
+        if (!IsCurrentUser(userId))
+        {
+            return userNotFound;
+        }
         if (userId == null)
         {
             userId = _currentUser.UserId();

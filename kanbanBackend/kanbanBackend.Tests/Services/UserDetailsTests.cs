@@ -15,6 +15,46 @@ using Xunit;
 
 public class UserDetailsServiceTests
 {
+    [Theory]
+    [InlineData(1)]
+    [InlineData(null)]
+    public async Task ProfileAndPreferences_RejectOtherUsersAndUnauthenticatedCallers(int? currentUserId)
+    {
+        await using var context = CreateContext();
+        context.Users.Add(new User
+        {
+            Id = 2,
+            Username = "other",
+            Email = "other@example.com",
+            FirstName = "Original",
+            IsEmailVerified = true
+        });
+        context.UserSettings.Add(new UserSettings
+        {
+            UserId = 2,
+            Theme = AppTheme.SepiaLight
+        });
+        await context.SaveChangesAsync();
+
+        var confirmation = CreateConfirmationService();
+        var service = new UserDetailsService(
+            context, CreateCurrentUserService(currentUserId), confirmation.Object);
+
+        Assert.False((await service.GetProfile(2)).IsSuccess);
+        Assert.False((await service.GetPreferences(2)).IsSuccess);
+        Assert.False((await service.EditUsername("changed", 2)).IsSuccess);
+        Assert.False((await service.EditProfile(firstName: "Changed", userId: 2)).IsSuccess);
+        Assert.False((await service.EditSettings(appTheme: AppTheme.Dark, userId: 2)).IsSuccess);
+
+        context.ChangeTracker.Clear();
+        var user = await context.Users.SingleAsync(u => u.Id == 2);
+        var settings = await context.UserSettings.SingleAsync(s => s.UserId == 2);
+        Assert.Equal("other", user.Username);
+        Assert.Equal("Original", user.FirstName);
+        Assert.Equal(AppTheme.SepiaLight, settings.Theme);
+        confirmation.Verify(x => x.InitialiseUserSettings(It.IsAny<User>()), Times.Never);
+    }
+
     private static KanbanDbContext CreateContext()
     {
         var options = new DbContextOptionsBuilder<KanbanDbContext>()
@@ -69,7 +109,7 @@ public class UserDetailsServiceTests
         context.Users.Add(user);
         await context.SaveChangesAsync();
 
-        var currentUser = CreateCurrentUserService(null);
+        var currentUser = CreateCurrentUserService(1);
 
         var service = new UserDetailsService(
             context,
@@ -96,7 +136,7 @@ public class UserDetailsServiceTests
         await using var context = CreateContext();
         var confirmationService = new Mock<IEmailConfirmationInterface>();
 
-        var currentUser = CreateCurrentUserService(null);
+        var currentUser = CreateCurrentUserService(999);
 
         var service = new UserDetailsService(
             context,
@@ -268,7 +308,7 @@ public class UserDetailsServiceTests
     
         var service = new UserDetailsService(
             context,
-            CreateCurrentUserService(null),
+            CreateCurrentUserService(1),
             confirmationService.Object
         );
     
@@ -310,7 +350,7 @@ public class UserDetailsServiceTests
     
         var service = new UserDetailsService(
             context,
-            CreateCurrentUserService(null),
+            CreateCurrentUserService(1),
             confirmationService.Object
         );
     
@@ -331,7 +371,7 @@ public class UserDetailsServiceTests
     
         var service = new UserDetailsService(
             context,
-            CreateCurrentUserService(null),
+            CreateCurrentUserService(999),
             confirmationService.Object
         );
     
@@ -359,7 +399,7 @@ public class UserDetailsServiceTests
     
         var service = new UserDetailsService(
             context,
-            CreateCurrentUserService(null),
+            CreateCurrentUserService(1),
             confirmationService.Object
         );
     
@@ -413,7 +453,7 @@ public class UserDetailsServiceTests
 
         var service = new UserDetailsService(
             context,
-            CreateCurrentUserService(null),
+            CreateCurrentUserService(1),
             confirmationService.Object
         );
 
@@ -446,7 +486,7 @@ public class UserDetailsServiceTests
 
         var service = new UserDetailsService(
             context,
-            CreateCurrentUserService(null),
+            CreateCurrentUserService(999),
             confirmationService.Object
         );
 
@@ -505,7 +545,7 @@ public class UserDetailsServiceTests
 
         var service = new UserDetailsService(
             context,
-            CreateCurrentUserService(null),
+            CreateCurrentUserService(1),
             confirmationService.Object
         );
 
@@ -541,7 +581,7 @@ public class UserDetailsServiceTests
 
         var service = new UserDetailsService(
             context,
-            CreateCurrentUserService(null),
+            CreateCurrentUserService(999),
             confirmationService.Object
         );
 
